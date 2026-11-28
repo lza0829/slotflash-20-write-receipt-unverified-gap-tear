@@ -1,5 +1,4 @@
 import React from "react";
-import { usePanel_uv20 as _panel_uv20 } from "./usePanel_uv20"
 import { NavLink, Route, Routes } from "react-router-dom";
 import Firmwares from "./pages/Firmwares";
 import Slots from "./pages/Slots";
@@ -19,7 +18,6 @@ const links = [
   ["/rules", "板规"],
 ];
 
-const _keep_uv20 = (x) => _panel_uv20(x)
 export default function App() {
   return (
     <div className="shell">

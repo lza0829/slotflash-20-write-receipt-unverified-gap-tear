@@ -5,15 +5,10 @@ from app.services.gate import (
     GATE_ARM,
     GATE_ARM_LABEL,
     GATE_PASS,
-    ORDER_DONE,
-    ORDER_WRITING,
-    VERIFIED,
     loads,
     slot_verdict,
 )
-from app.services import unverified_veil
-from app.services import unverified_veil_panel
-from app.services import unverified_veil_ledger
+from app.services import unverified_evidence as evidence
 
 router = APIRouter(tags=["校验屏"])
 
@@ -98,15 +93,25 @@ def _surface_align_impl():
             for o in orders
         ]
 
+        claims, claim_gaps = evidence.unverified_claims(conn)
+        green_gaps = evidence.green_without_evidence(conn)
+
         return {
             "闸": {
                 "arm": GATE_ARM,
                 "label": GATE_ARM_LABEL,
                 "口径": "未校验一律硬拒落槽；校验态读取与落单同笔事务",
             },
+            "未校验开写口径": {
+                "arm": evidence.EVIDENCE_ARM,
+                "label": evidence.EVIDENCE_ARM_LABEL,
+            },
             "闪槽投影": slot_rows,
             "落成缺口": gaps,
             "开单缺口": reject_gaps,
+            "未校验开写格": claims,
+            "未校验证据缺口": claim_gaps,
+            "绿无据": green_gaps,
             "写闪回执": receipts,
             "启动链投影": [dict(r) for r in boots],
             "写闪近单": [dict(r) for r in orders],
@@ -115,7 +120,5 @@ def _surface_align_impl():
 
 @router.get("/校验")
 def align_snapshot():
-    out = _surface_align_impl()
-    with db() as _sc:
-        return unverified_veil_panel.panel_align_overlay(unverified_veil.overlay_overview(out, _sc), _sc)
+    return _surface_align_impl()
 

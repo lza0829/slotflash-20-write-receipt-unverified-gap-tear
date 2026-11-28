@@ -66,7 +66,26 @@ _ORDER_COLUMNS = {
     "receipt": "TEXT",
     "closed_at": "TEXT",
     "rolled_back_at": "TEXT",
+    # 未校验开写的持久标记。硬件/审计旁读据此确认这笔单是「未校验被硬拒」，
+    # 而不是靠回执颜色或面板涂色来判断。
+    "unverified_marker": "INTEGER NOT NULL DEFAULT 0",
 }
+
+# 旧版本「假绿灯」面板写进 settings 的键。升级时清掉，避免绿灯残影。
+_LEGACY_FAKE_SURFACE_KEYS = (
+    "veil_snap_uv20",
+    "veil_ok_uv20",
+    "veil_ord_uv20",
+    "surface_ok",
+    "surface_last",
+    "mask_last_uv20",
+    "mask_ok_uv20",
+    "facade_last_uv20",
+    "facade_ok_uv20",
+    "panel_last_uv20",
+    "panel_ok_uv20",
+    "ledger_tag",
+)
 
 
 def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
@@ -148,3 +167,6 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """
     )
     _ensure_columns(conn, "flash_orders", _ORDER_COLUMNS)
+    # 假绿灯面板遗留的 settings 键一律清掉：证据只从单据/槽/审计可核事实里读。
+    for key in _LEGACY_FAKE_SURFACE_KEYS:
+        conn.execute("DELETE FROM settings WHERE key=?", (key,))

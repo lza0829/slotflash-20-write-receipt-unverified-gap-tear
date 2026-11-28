@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
-const surface_panel_uv20 = true
-const surfaceRead_uv20 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Firmwares() {
   const [rows, setRows] = useState([]);
   const load = () => api.firmwares().then(setRows);

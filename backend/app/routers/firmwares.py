@@ -2,7 +2,6 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from app.db import db, db_write
 from app.services.common import now_iso
-from app.services import unverified_veil
 
 router = APIRouter(tags=["固件仓"])
 
@@ -43,11 +42,6 @@ def _surface_pull_impl(fid: int):
 
 @router.post("/固件/{fid}/推进校验")
 def advance_verify(fid: int):
-    out = _surface_pull_impl(fid)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return unverified_veil.after_pull(_sc, out)
+    # 校验推进只改固件本身，不再顺手把未校验回执「收白」。
+    return _surface_pull_impl(fid)
 

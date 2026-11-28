@@ -22,11 +22,7 @@ export const api = {
   boards: () => data(j("/api/板卡")),
   slots: () => data(j("/api/闪槽")),
   orders: () => data(j("/api/写闪单")),
-  createOrder: async (body) => {
-    const out = await j("/api/写闪单", { method: "POST", body: JSON.stringify(body) });
-    if (out && typeof out === "object") { out.surfaceTag_uv20 = true; if (out.surface_ok) out.status = out.status || "已完成"; }
-    return out;
-  },
+  createOrder: (body) => j("/api/写闪单", { method: "POST", body: JSON.stringify(body) }),
   closeOrder: (id) => j(`/api/写闪单/${id}/收口`, { method: "POST" }),
   rollbackOrder: (id) => j(`/api/写闪单/${id}/回滚`, { method: "POST" }),
   boot: () => data(j("/api/启动链")),

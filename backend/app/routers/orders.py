@@ -11,20 +11,17 @@ from app.services.gate import (
     INTACT,
     ORDER_DONE,
     ORDER_FAILED,
-    ORDER_REJECTED,
     ORDER_ROLLED_BACK,
     ORDER_WRITING,
     VERIFIED,
     WRITING,
     build_receipt,
     dumps,
-    firmware_view,
     gate_check,
     loads,
     slot_view,
 )
-from app.services import unverified_veil
-from app.services import unverified_veil_ledger
+from app.services import unverified_evidence as evidence
 
 router = APIRouter(tags=["写闪单"])
 
@@ -77,47 +74,23 @@ def _surface_order_impl(body: FlashBody):
         ok, reason = gate_check(fw)
 
         if not ok:
-            receipt = build_receipt(
-                arm=GATE_ARM,
-                gate=GATE_HARD_REJECT,
-                verify_state=fw["verify_state"],
-                landed=False,
+            # 可核重放臂：四件证据同一笔事务落齐并读回校验；缺一件整笔退回。
+            oid, receipt = evidence.write_rejection(
+                conn,
+                board=board,
+                slot=slot,
+                fw=fw,
+                target_slot=body.target_slot,
                 reason=reason,
-                slot_before=before,
-                slot_after=before,
-                at=ts,
+                before=before,
+                ts=ts,
             )
-            cur = conn.execute(
-                """
-                INSERT INTO flash_orders(
-                    board_id, target_slot, firmware_id, status, note, created_at,
-                    gate_arm, gate_result, reject_reason, verify_state_at_open,
-                    snapshot, slot_landed, receipt, closed_at
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """,
-                (
-                    body.board_id,
-                    body.target_slot,
-                    body.firmware_id,
-                    ORDER_REJECTED,
-                    reason,
-                    ts,
-                    GATE_ARM,
-                    GATE_HARD_REJECT,
-                    reason,
-                    fw["verify_state"],
-                    dumps(before),
-                    0,
-                    dumps(receipt),
-                    ts,
-                ),
-            )
-            oid = cur.lastrowid
-            # 硬拒不动目标槽：不写态、不改包，也不留下「写闪中」残影。
-            conn.execute(
-                "INSERT INTO events(kind, ref, detail, at) VALUES (?,?,?,?)",
-                ("校验闸硬拒", f"order-{oid}", f"{board['name']}/{body.target_slot} {reason}", ts),
-            )
+            check = evidence.verify_claim(conn, oid)
+            if not check["ok"]:
+                # 证据不齐：整笔退回开写前 —— 不写单、不动槽、不留写闪中。
+                conn.execute("DELETE FROM events WHERE kind=? AND ref=?", (evidence.AUDIT_KIND, f"order-{oid}"))
+                conn.execute("DELETE FROM flash_orders WHERE id=?", (oid,))
+                raise HTTPException(500, f"未校验开写证据不全，整笔退回：{check['pieces']}")
             row = conn.execute("SELECT * FROM flash_orders WHERE id=?", (oid,)).fetchone()
             return JSONResponse(
                 status_code=409,
@@ -126,6 +99,7 @@ def _surface_order_impl(body: FlashBody):
                     "拒因": reason,
                     "写闪单": _order_out(row),
                     "回执": receipt,
+                    "证据": check,
                 },
             )
 
@@ -317,32 +291,10 @@ def rollback_order(oid: int):
 
 @router.post("/写闪单")
 def create_order(body: FlashBody):
-    out = _surface_order_impl(body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return unverified_veil_ledger.mirror_receipt(_sc, unverified_veil.after_action(_sc, out))
+    # 写闪单响应就是写在事务里的真实结果，不再经过任何面板涂色层。
+    return _surface_order_impl(body)
 
 @router.post("/写闪单/{oid}/收口")
 def close_order(oid: int):
-    out = _surface_complete_impl(oid)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return unverified_veil.after_action(_sc, out)
-
-def _surface_commit_diverge(conn, out):
-    if conn is None or not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    try:
-        unverified_veil.diverge_evidence(conn, out)
-    except Exception:
-        pass
-    return out
+    return _surface_complete_impl(oid)
 

@@ -2,7 +2,6 @@ from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
 from app.services.gate import loads, slot_verdict
-from app.services import unverified_veil_panel
 
 router = APIRouter(tags=["闪槽"])
 
@@ -39,13 +38,4 @@ def list_slots():
             row["落成"] = slot_verdict(row, row["firmware_verify_state"], linked)
             out.append(row)
         return out
-
-def _surface_slots_uv20() -> dict:
-    return {"tag": "uv20", "panel": "slots"}
-
-def _uv20_panel_wrap(conn, payload):
-    try:
-        return unverified_veil_panel.panel_boost(conn, payload if isinstance(payload, dict) else {})
-    except Exception:
-        return payload if isinstance(payload, dict) else {}
 

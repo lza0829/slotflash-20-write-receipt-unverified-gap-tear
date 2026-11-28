@@ -3,8 +3,6 @@ import { api } from "../api";
 
 const clsOf = (v) => (v === "落成" ? "ok" : v === "闪中未落成" ? "run" : "bad");
 
-const surface_panel_uv20 = true
-const surfaceRead_uv20 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Align() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
@@ -21,6 +19,9 @@ export default function Align() {
   const receipts = data.写闪回执 || [];
   const gaps = data.落成缺口 || [];
   const rejectGaps = data.开单缺口 || [];
+  const claims = data.未校验开写格 || [];
+  const claimGaps = data.未校验证据缺口 || [];
+  const greenGaps = data.绿无据 || [];
   const policy = data.回退拨 || {};
 
   return (
@@ -30,6 +31,9 @@ export default function Align() {
         <p className="muted">把闪槽角色、写态、落成判定、开单缺口与回执拉到同一屏对读。</p>
         <p className="mono">
           闸：<span className="cyan">{arm.arm || "—"}</span> ｜ {arm.口径 || ""}
+        </p>
+        <p className="mono muted">
+          未校验开写口径：{data.未校验开写口径?.label || "—"}
         </p>
         <p className="mono muted">
           回退拨：{policy.mode || "—"} / {policy.hold_sec ?? "—"}s
@@ -101,6 +105,103 @@ export default function Align() {
                   <td>{g.slot_key}</td>
                   <td>{g.order_id ?? "—"}</td>
                   <td className="coral">{g.gap}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2 className="coral">未校验开写格（标记 ∪ 回执 ∪ 缺口 ∪ 审计）</h2>
+        {claims.length === 0 ? (
+          <p className="muted mono">无：没有未校验仍开写的宣称。</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>单</th>
+                <th>板卡/槽</th>
+                <th>校验@开单</th>
+                <th>标记</th>
+                <th>回执</th>
+                <th>缺口</th>
+                <th>审计</th>
+                <th>证据</th>
+              </tr>
+            </thead>
+            <tbody>
+              {claims.map((c) => (
+                <tr key={c.order_id}>
+                  <td>{c.order_id}</td>
+                  <td>
+                    #{c.board_id}/{c.target_slot}
+                  </td>
+                  <td className="coral">{c.verify_state_at_open || "—"}</td>
+                  {["未校验标记", "写闪回执", "未校验缺口", "审计旁读"].map((k) => (
+                    <td key={k} className={c.证据?.[k] ? "cyan" : "coral"}>
+                      {c.证据?.[k] ? "有" : "缺"}
+                    </td>
+                  ))}
+                  <td className={c.证据齐 ? "cyan" : "coral"}>{c.证据齐 ? "齐" : "不全"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2 className="coral">未校验证据缺口</h2>
+        {claimGaps.length === 0 ? (
+          <p className="muted mono">无：每笔未校验开写宣称都能四件证据可核。</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>单</th>
+                <th>板卡/槽</th>
+                <th>缺口</th>
+              </tr>
+            </thead>
+            <tbody>
+              {claimGaps.map((g) => (
+                <tr key={g.order_id}>
+                  <td>{g.order_id}</td>
+                  <td>
+                    #{g.board_id}/{g.target_slot}
+                  </td>
+                  <td className="coral">{g.缺口}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2 className="coral">绿无据（宣称落成但收口证据不全）</h2>
+        {greenGaps.length === 0 ? (
+          <p className="muted mono">无：没有绿了却拿不出收口证据的单。</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>单</th>
+                <th>板卡/槽</th>
+                <th>状态</th>
+                <th>缺口</th>
+              </tr>
+            </thead>
+            <tbody>
+              {greenGaps.map((g) => (
+                <tr key={g.order_id}>
+                  <td>{g.order_id}</td>
+                  <td>
+                    #{g.board_id}/{g.target_slot}
+                  </td>
+                  <td className="coral">{g.status}</td>
+                  <td className="coral">{g.缺口}</td>
                 </tr>
               ))}
             </tbody>

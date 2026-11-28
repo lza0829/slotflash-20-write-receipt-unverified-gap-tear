@@ -3,8 +3,6 @@ import { api } from "../api";
 
 const isRejected = (o) => o.gate_result && o.gate_result !== "放行";
 
-const surface_panel_uv20 = true
-const surfaceRead_uv20 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Orders() {
   const [rows, setRows] = useState([]);
   const [boards, setBoards] = useState([]);
@@ -88,7 +86,11 @@ export default function Orders() {
             ) : (
               <p className="mono coral">
                 硬拒：{result.body.拒因 || result.body.detail || `HTTP ${result.status}`}
-                {result.body.写闪单 ? `（留存拒绝单 #${result.body.写闪单.id}，槽未改动）` : ""}
+                {result.body.写闪单
+                  ? `（留存拒绝单 #${result.body.写闪单.id}，槽未改动，证据${
+                      result.body.证据?.ok ? "齐" : "不全"
+                    }）`
+                  : ""}
               </p>
             )}
           </div>
